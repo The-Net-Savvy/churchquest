@@ -727,17 +727,25 @@ function EventsCard({ onOpenEvents }: { onOpenEvents: () => void }) {
 /* Sections                                                            */
 /* ------------------------------------------------------------------ */
 
-function Overview({ go }: { go: (section: Section) => void }) {
+function Overview({
+  go,
+  name,
+  churchName,
+}: {
+  go: (section: Section) => void
+  name: string
+  churchName?: string
+}) {
   return (
     <>
       <div className={styles.pageHeading}>
         <div>
           <p className={styles.eyebrow}>Monday, May 20</p>
           <h1>
-            Good morning, <span>Ryan.</span>
+            Good morning, <span>{name}.</span>
           </h1>
           <p className={styles.subtitle}>
-            Here’s what’s happening across your church today.
+            Here’s what’s happening across {churchName ?? "your church"} today.
           </p>
         </div>
         <button
@@ -872,7 +880,35 @@ function toggleTheme() {
   }
 }
 
-export default function DashboardPage() {
+export type DashboardAccount = {
+  churchName: string
+  username: string
+  logoUrl?: string
+}
+
+function initialsFor(name: string) {
+  const parts = name.split(/[^A-Za-z0-9]+/).filter(Boolean)
+  const letters =
+    parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? "?").slice(0, 2)
+  return letters.toUpperCase()
+}
+
+/**
+ * The full dashboard UI. ChurchDashboard renders it with the signed-in
+ * account; without an account it falls back to placeholder details.
+ */
+export default function DashboardPage({
+  account,
+  onSignOut,
+  signOutError,
+}: {
+  account?: DashboardAccount
+  onSignOut?: () => void
+  signOutError?: string | null
+} = {}) {
+  const displayName = account?.username ?? "Ryan Brooks"
+  const greetingName = account?.username ?? "Ryan"
+  const role = account ? "Super Admin" : "Administrator"
   const [section, setSection] = useState<Section>("overview")
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -1013,10 +1049,17 @@ export default function DashboardPage() {
             <SettingsIcon />
             <span>Settings</span>
           </button>
-          <Link className={styles.navItem} href="/">
-            <SignOutIcon />
-            <span>Sign out</span>
-          </Link>
+          {onSignOut ? (
+            <button type="button" className={styles.navItem} onClick={onSignOut}>
+              <SignOutIcon />
+              <span>Sign out</span>
+            </button>
+          ) : (
+            <Link className={styles.navItem} href="/">
+              <SignOutIcon />
+              <span>Sign out</span>
+            </Link>
+          )}
         </div>
       </aside>
 
@@ -1080,10 +1123,18 @@ export default function DashboardPage() {
               <span className={styles.badge}>3</span>
             </button>
             <div className={styles.profile}>
-              <span className={styles.profileAvatar}>RB</span>
+              <span className={styles.profileAvatar}>
+                {account?.logoUrl ? (
+                  <img src={account.logoUrl} alt="" />
+                ) : (
+                  initialsFor(displayName)
+                )}
+              </span>
               <div>
-                <b>Ryan Brooks</b>
-                <small>Administrator</small>
+                <b>{displayName}</b>
+                <small>
+                  {account ? `${role} · ${account.churchName}` : role}
+                </small>
               </div>
             </div>
           </div>
@@ -1091,8 +1142,17 @@ export default function DashboardPage() {
         </header>
 
         <main className={styles.content}>
+          {signOutError && (
+            <p className={styles.alert} role="alert">
+              Couldn’t sign out: {signOutError}
+            </p>
+          )}
           {section === "overview" ? (
-            <Overview go={go} />
+            <Overview
+              go={go}
+              name={greetingName}
+              churchName={account?.churchName}
+            />
           ) : (
             <ComingSoon section={section} onBack={() => go("overview")} />
           )}
