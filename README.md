@@ -17,15 +17,22 @@ Run `pnpm build` to create a production build.
 
 1. Copy `.env.example` to `.env.local` and set your Supabase project URL and
    publishable (or legacy anon) key.
-2. Run the SQL migration in `supabase/migrations/20261127000000_church_accounts.sql`
-   in the Supabase SQL Editor. It creates church profiles, Super Admin
-   membership, row-level security, and the public `church-logos` storage bucket.
+2. Run the SQL migrations in `supabase/migrations/` in filename order in the
+   Supabase SQL Editor. They create church profiles, role-based permissions,
+   member invitations, row-level security, and the public `church-logos`
+   storage bucket. The member roles and invitations migration reloads the
+   PostgREST schema cache. If that migration was already applied before the
+   cache refresh, run `NOTIFY pgrst, 'reload schema';` in the SQL Editor.
 3. In Supabase Authentication, set the site URL and add
    `http://localhost:3000/auth/callback` (plus your deployed callback URL) to
    the allowed redirect URLs.
 4. Enable Google, Apple, and Azure (Microsoft) providers in Supabase and add
    each provider's credentials and Supabase callback URL as instructed by its
    provider setup page.
+
+   Church invitation links use `/invite/<token>`. Invitees can sign in or create
+   an account with email/password or a social provider; the dashboard accepts the
+   invite before running any church setup flow.
 
 Church email and password signups use the church email as the Supabase login.
 When email confirmation is enabled, the user confirms that address before

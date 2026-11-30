@@ -14,6 +14,10 @@ import {
 
 import { getErrorMessage } from "@/lib/error-message"
 
+import { hashChurchInviteToken } from "@/lib/church-invite"
+
+import { isChurchRole, type ChurchRole } from "@/lib/permissions"
+
 import { clearPendingLogo, getPendingLogo } from "@/lib/pending-logo"
 
 import { createClient } from "@/lib/supabase/client"
@@ -35,6 +39,8 @@ type SetupDashboardState = {
 type ReadyDashboardState = {
   kind: "ready"
   profile: ChurchProfile
+  role: ChurchRole
+  userId: string
   logoUrl?: string
 }
 
@@ -119,6 +125,9 @@ export default function ChurchDashboard() {
     async function loadDashboard() {
       try {
         const supabase = createClient()
+        const inviteToken = new URLSearchParams(window.location.search).get(
+          "invite",
+        )
 
         const {
           data: { user },
@@ -131,9 +140,31 @@ export default function ChurchDashboard() {
         }
 
         if (!user) {
-          window.location.replace("/auth")
+          const inviteQuery = inviteToken
+            ? `?${new URLSearchParams({ invite: inviteToken }).toString()}`
+            : ""
+          window.location.replace(`/auth${inviteQuery}`)
 
           return
+        }
+
+        let acceptedInvite = false
+        if (inviteToken) {
+          const { data: acceptedChurchId, error: inviteError } =
+            await supabase.rpc("accept_church_invite", {
+              p_token_hash: await hashChurchInviteToken(inviteToken),
+            })
+
+          if (inviteError) {
+            throw inviteError
+          }
+
+          if (typeof acceptedChurchId !== "string") {
+            throw new Error("Supabase did not confirm the church invitation.")
+          }
+
+          acceptedInvite = true
+          window.history.replaceState(window.history.state, "", "/dashboard")
         }
 
         const email = user.email ?? ""
@@ -150,7 +181,7 @@ export default function ChurchDashboard() {
 
             .from("church_members")
 
-            .select("church_id, username")
+            .select("church_id, username, role")
 
             .eq("user_id", user!.id)
 
@@ -167,7 +198,18 @@ export default function ChurchDashboard() {
 
         let setupMessage: string | null = null
 
-        if (!membership && isEmailSignup && hasChurchDetails(pendingProfile)) {
+        if (!membership && acceptedInvite) {
+          throw new Error(
+            "The invitation was accepted, but your church membership could not be loaded.",
+          )
+        }
+
+        if (
+          !membership &&
+          !acceptedInvite &&
+          isEmailSignup &&
+          hasChurchDetails(pendingProfile)
+        ) {
           try {
             const churchId = await createChurch(supabase, pendingProfile)
 
@@ -196,6 +238,10 @@ export default function ChurchDashboard() {
           return
         }
 
+        if (!isChurchRole(membership.role)) {
+          throw new Error("Your church membership has an invalid role.")
+        }
+
         const { data: church, error: churchError } = await supabase
 
           .from("churches")
@@ -212,7 +258,7 @@ export default function ChurchDashboard() {
 
         // A logo kept in this browser but not uploaded yet (for example when
         // the email was verified on another device first).
-        if (isEmailSignup && !church.logo_path) {
+        if (isEmailSignup && !acceptedInvite && !church.logo_path) {
           const logoPath = await attachPendingLogo(supabase, church.id, email)
 
           if (logoPath) {
@@ -236,7 +282,7 @@ export default function ChurchDashboard() {
 
         // The logo is required for Google/Apple/Microsoft sign-ups (it's
         // collected on the setup form) and optional for email sign-ups.
-        if (!hasLogo && !isEmailSignup) {
+        if (!hasLogo && !isEmailSignup && !acceptedInvite) {
           if (active) {
             setState({ kind: "setup", profile })
           }
@@ -250,7 +296,13 @@ export default function ChurchDashboard() {
           : undefined
 
         if (active) {
-          setState({ kind: "ready", profile, logoUrl })
+          setState({
+            kind: "ready",
+            profile,
+            role: membership.role,
+            userId: user.id,
+            logoUrl,
+          })
         }
       } catch (error) {
         if (active) {
@@ -298,6 +350,8 @@ export default function ChurchDashboard() {
           username: state.profile.superAdminUsername,
           logoUrl: state.logoUrl,
         }}
+        role={state.role}
+        userId={state.userId}
         onSignOut={handleSignOut}
         signOutError={signOutError}
       />

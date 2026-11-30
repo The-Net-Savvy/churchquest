@@ -6,6 +6,17 @@ export const metadata: Metadata = {
   title: "Sign In | ChurchQuest",
 }
 
-export default function AuthRoute() {
-  return <AuthPage />
+export default async function AuthRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const params = await searchParams
+
+  const inviteToken =
+    typeof params.invite === "string" && params.invite.length > 0
+      ? params.invite
+      : null
+
+  return <AuthPage inviteToken={inviteToken} />
 }

@@ -18,6 +18,20 @@ type IconProps = SVGProps<SVGSVGElement>
 
 type AuthMode = "signIn" | "createAccount"
 
+function dashboardPath(inviteToken: string | null) {
+  if (!inviteToken) return "/dashboard"
+
+  return `/dashboard?${new URLSearchParams({ invite: inviteToken }).toString()}`
+}
+
+function authCallbackUrl(nextPath: string) {
+  const callbackUrl = new URL("/auth/callback", window.location.origin)
+
+  callbackUrl.searchParams.set("next", nextPath)
+
+  return callbackUrl
+}
+
 function LockIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
@@ -137,8 +151,14 @@ function HeartIcon(props: IconProps) {
   )
 }
 
-export default function AuthPage() {
-  const [mode, setMode] = useState<AuthMode>("signIn")
+export default function AuthPage({
+  inviteToken,
+}: {
+  inviteToken?: string | null
+}) {
+  const [mode, setMode] = useState<AuthMode>(
+    inviteToken ? "createAccount" : "signIn",
+  )
 
   const [showPassword, setShowPassword] = useState(false)
 
@@ -166,6 +186,39 @@ export default function AuthPage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!inviteToken) return
+
+    const token = inviteToken
+    let active = true
+
+    async function redirectSignedInUser() {
+      try {
+        const { data, error } = await createClient().auth.getSession()
+
+        if (error) {
+          throw error
+        }
+
+        if (active && data.session) {
+          window.location.replace(dashboardPath(token))
+        }
+      } catch (error) {
+        if (active) {
+          setStatus(
+            getErrorMessage(error, "Unable to verify your sign-in status."),
+          )
+        }
+      }
+    }
+
+    void redirectSignedInUser()
+
+    return () => {
+      active = false
+    }
+  }, [inviteToken])
+
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode)
 
@@ -181,6 +234,7 @@ export default function AuthPage() {
 
     if (
       !isSignIn &&
+      !inviteToken &&
       formData.get("password") !== formData.get("confirmPassword")
     ) {
       setStatus("Those passwords don’t match. Please try again.")
@@ -208,7 +262,36 @@ export default function AuthPage() {
           throw error
         }
 
-        window.location.assign("/dashboard")
+        window.location.assign(dashboardPath(inviteToken ?? null))
+
+        return
+      }
+
+      if (inviteToken) {
+        const callbackUrl = authCallbackUrl(dashboardPath(inviteToken))
+        const { data, error } = await supabase.auth.signUp({
+          email: String(formData.get("email") ?? ""),
+          password,
+          options: {
+            emailRedirectTo: callbackUrl.toString(),
+          },
+        })
+
+        if (error) {
+          throw error
+        }
+
+        accountCreated = true
+
+        if (!data.session) {
+          setStatus(
+            `Your account was created. We’ve sent a verification link to ${String(formData.get("email") ?? "")}. Verify your email and we’ll accept your church invitation.`,
+          )
+          setIsSubmitting(false)
+          return
+        }
+
+        window.location.assign(dashboardPath(inviteToken))
 
         return
       }
@@ -251,9 +334,7 @@ export default function AuthPage() {
         ),
       }
 
-      const callbackUrl = new URL("/auth/callback", window.location.origin)
-
-      callbackUrl.searchParams.set("next", "/dashboard")
+      const callbackUrl = authCallbackUrl(dashboardPath(null))
 
       const { data, error } = await supabase.auth.signUp({
         email: profile.churchEmail,
@@ -323,9 +404,9 @@ export default function AuthPage() {
     setIsSubmitting(true)
 
     try {
-      const callbackUrl = new URL("/auth/callback", window.location.origin)
-
-      callbackUrl.searchParams.set("next", "/dashboard")
+      const callbackUrl = authCallbackUrl(
+        dashboardPath(inviteToken ?? null),
+      )
 
       const { error } = await createClient().auth.signInWithOAuth({
         provider,
@@ -543,7 +624,9 @@ export default function AuthPage() {
             <p>
               {isSignIn
                 ? "Welcome back! Please enter your details to continue."
-                : "Create your church account and Super Admin login."}
+                : inviteToken
+                  ? "Create an account to accept your church invitation."
+                  : "Create your church account and Super Admin login."}
             </p>
           </div>
 
@@ -553,7 +636,7 @@ export default function AuthPage() {
             onSubmit={handleSubmit}
             aria-labelledby={isSignIn ? "sign-in-tab" : "create-account-tab"}
           >
-            {!isSignIn && (
+            {!isSignIn && !inviteToken && (
               <label className={styles.setupField}>
                 <span>Church name</span>
                 <input
@@ -567,7 +650,7 @@ export default function AuthPage() {
               </label>
             )}
 
-            {!isSignIn && (
+            {!isSignIn && !inviteToken && (
               <>
                 <label className={styles.setupField}>
                   <span>Church address</span>
@@ -594,11 +677,15 @@ export default function AuthPage() {
             )}
 
             <label className={styles.setupField}>
-              <span>{isSignIn ? "Email address" : "Church email"}</span>
+              <span>
+                {isSignIn || inviteToken ? "Email address" : "Church email"}
+              </span>
               <input
                 type="email"
                 name="email"
-                placeholder={isSignIn ? "Email Address" : "Church Email"}
+                placeholder={
+                  isSignIn || inviteToken ? "Email Address" : "Church Email"
+                }
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -607,7 +694,7 @@ export default function AuthPage() {
               />
             </label>
 
-            {!isSignIn && (
+            {!isSignIn && !inviteToken && (
               <label className={styles.setupField}>
                 <span>Super Admin username</span>
                 <input
@@ -647,7 +734,7 @@ export default function AuthPage() {
               </button>
             </label>
 
-            {!isSignIn && (
+            {!isSignIn && !inviteToken && (
               <label className={styles.field}>
                 <span className={styles.fieldIcon}>
                   <LockIcon />
@@ -695,7 +782,9 @@ export default function AuthPage() {
                 ? "Please wait…"
                 : isSignIn
                   ? "Sign In"
-                  : "Create church account"}
+                  : inviteToken
+                    ? "Create account"
+                    : "Create church account"}
               <span aria-hidden="true">→</span>
             </button>
           </form>

@@ -12,8 +12,14 @@ import {
   type SVGProps,
 } from "react"
 
+import {
+  hasChurchPermission,
+  type ChurchRole,
+} from "@/lib/permissions"
+
 import styles from "./DashboardPage.module.css"
 import { InlineScript } from "./InlineScript"
+import TeamPage from "./TeamPage"
 
 /* ------------------------------------------------------------------ */
 /* Icons                                                               */
@@ -66,12 +72,6 @@ const CalendarIcon = (p: IconProps) => (
 const ReportIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M3.5 3.5v17h17M7.5 15l4-5 3.5 3 5-6.5" />
-  </Icon>
-)
-const SettingsIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="12" cy="12" r="3.2" />
-    <path d="M12 2.5v2.5M12 19v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12H5M19 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" />
   </Icon>
 )
 const SignOutIcon = (p: IconProps) => (
@@ -159,7 +159,8 @@ type Section =
   | "giving"
   | "events"
   | "reports"
-  | "settings"
+  | "followup"
+  | "team"
 
 type Tone = "blue" | "sky" | "navy"
 
@@ -175,6 +176,7 @@ const navItems: {
   { id: "giving", label: "Giving", icon: HeartIcon },
   { id: "events", label: "Events", icon: CalendarIcon },
   { id: "reports", label: "Reports", icon: ReportIcon },
+  { id: "followup", label: "Follow-up", icon: CheckIcon },
 ]
 
 const sectionLabels: Record<Section, string> = {
@@ -184,7 +186,39 @@ const sectionLabels: Record<Section, string> = {
   giving: "Giving",
   events: "Events",
   reports: "Reports",
-  settings: "Settings",
+  followup: "Follow-up",
+  team: "Team",
+}
+
+function canViewSection(role: ChurchRole, section: Section) {
+  if (section === "overview") {
+    return (
+      role === "admin" ||
+      role === "super_admin" ||
+      hasChurchPermission(role, "people.view") ||
+      hasChurchPermission(role, "followup.work_own")
+    )
+  }
+
+  if (section === "reports") {
+    return (
+      hasChurchPermission(role, "reports.view") ||
+      hasChurchPermission(role, "giving.view")
+    )
+  }
+
+  const permissions: Partial<Record<Section, string>> = {
+    people: "people.view",
+    attendance: "attendance.view",
+    giving: "giving.view",
+    events: "events.view",
+    followup: "followup.work_own",
+    team: "members.manage",
+  }
+
+  const permission = permissions[section]
+
+  return permission ? hasChurchPermission(role, permission) : false
 }
 
 type AttendancePoint = { label: string; value: number }
@@ -263,6 +297,7 @@ const activity: {
   title: string
   detail: string
   time: string
+  permission: string
 }[] = [
   {
     initials: "SJ",
@@ -270,6 +305,7 @@ const activity: {
     title: "Sarah Johnson joined your community",
     detail: "New member profile",
     time: "12 min ago",
+    permission: "people.view",
   },
   {
     initials: "JD",
@@ -277,6 +313,7 @@ const activity: {
     title: "John Davis made a $500 donation",
     detail: "General offering",
     time: "1 hr ago",
+    permission: "giving.view_individual",
   },
   {
     initials: "ET",
@@ -284,6 +321,7 @@ const activity: {
     title: "Emily Thompson created an event",
     detail: "Summer youth retreat",
     time: "3 hrs ago",
+    permission: "events.view",
   },
 ]
 
@@ -649,7 +687,13 @@ function GivingCard() {
 /* Lists                                                               */
 /* ------------------------------------------------------------------ */
 
-function ActivityCard({ onViewAll }: { onViewAll: () => void }) {
+function ActivityCard({
+  items,
+  onViewAll,
+}: {
+  items: typeof activity
+  onViewAll: () => void
+}) {
   return (
     <section className={styles.card}>
       <header className={styles.cardHeader}>
@@ -665,7 +709,7 @@ function ActivityCard({ onViewAll }: { onViewAll: () => void }) {
         </button>
       </header>
       <ul className={styles.list}>
-        {activity.map((item) => (
+        {items.map((item) => (
           <li key={item.title} className={styles.listRow}>
             <span className={`${styles.avatar} ${toneClass[item.tone]}`}>
               {item.initials}
@@ -731,11 +775,21 @@ function Overview({
   go,
   name,
   churchName,
+  role,
 }: {
   go: (section: Section) => void
   name: string
   churchName?: string
+  role: ChurchRole
 }) {
+  const canViewPeople = hasChurchPermission(role, "people.view")
+  const canViewAttendance = hasChurchPermission(role, "attendance.view")
+  const canViewGiving = hasChurchPermission(role, "giving.view")
+  const canViewEvents = hasChurchPermission(role, "events.view")
+  const activityItems = activity.filter((item) =>
+    hasChurchPermission(role, item.permission),
+  )
+
   return (
     <>
       <div className={styles.pageHeading}>
@@ -748,77 +802,141 @@ function Overview({
             Here’s what’s happening across {churchName ?? "your church"} today.
           </p>
         </div>
-        <button
-          type="button"
-          className={styles.primaryButton}
-          onClick={() => go("people")}
-        >
-          <PlusIcon /> Add new member
-        </button>
-      </div>
-
-      <div className={styles.statGrid}>
-        <StatCard
-          icon={UsersIcon}
-          tone="blue"
-          label="Total members"
-          value="2,846"
-          trend="12.5% this month"
-        />
-        <StatCard
-          icon={CheckIcon}
-          tone="sky"
-          label="Avg. attendance"
-          value="1,284"
-          trend="8.2% this month"
-        />
-        <StatCard
-          icon={HeartIcon}
-          tone="navy"
-          highlight
-          label="Monthly giving"
-          value="$84,290"
-          trend="6.8% this month"
-        >
-          <Sparkline />
-        </StatCard>
-        <StatCard
-          icon={CalendarIcon}
-          tone="sky"
-          label="Upcoming events"
-          value="18"
-          note="Next: Sunday service"
-        >
+        {hasChurchPermission(role, "people.manage") && (
           <button
             type="button"
-            className={styles.roundButton}
-            onClick={() => go("events")}
-            aria-label="Open events"
+            className={styles.primaryButton}
+            onClick={() => go("people")}
           >
-            <ArrowRightIcon />
+            <PlusIcon /> Add new member
           </button>
-        </StatCard>
+        )}
       </div>
 
-      <div className={styles.chartGrid}>
-        <AttendanceCard />
-        <GivingCard />
-      </div>
+      {role === "follow_up" ? (
+        <FollowUpCard />
+      ) : (
+        <>
+          <div className={styles.statGrid}>
+            {canViewPeople && (
+              <StatCard
+                icon={UsersIcon}
+                tone="blue"
+                label="Total members"
+                value="2,846"
+                trend="12.5% this month"
+              />
+            )}
+            {canViewAttendance && (
+              <StatCard
+                icon={CheckIcon}
+                tone="sky"
+                label="Avg. attendance"
+                value="1,284"
+                trend="8.2% this month"
+              />
+            )}
+            {canViewGiving && (
+              <StatCard
+                icon={HeartIcon}
+                tone="navy"
+                highlight
+                label="Monthly giving"
+                value="$84,290"
+                trend="6.8% this month"
+              >
+                <Sparkline />
+              </StatCard>
+            )}
+            {canViewEvents && (
+              <StatCard
+                icon={CalendarIcon}
+                tone="sky"
+                label="Upcoming events"
+                value="18"
+                note="Next: Sunday service"
+              >
+                <button
+                  type="button"
+                  className={styles.roundButton}
+                  onClick={() => go("events")}
+                  aria-label="Open events"
+                >
+                  <ArrowRightIcon />
+                </button>
+              </StatCard>
+            )}
+          </div>
 
-      <div className={styles.listGrid}>
-        <ActivityCard onViewAll={() => go("reports")} />
-        <EventsCard onOpenEvents={() => go("events")} />
-      </div>
+          {(canViewAttendance || canViewGiving) && (
+            <div
+              className={`${styles.chartGrid} ${canViewAttendance ? "" : styles.chartGridSingle}`}
+            >
+              {canViewAttendance && <AttendanceCard />}
+              {canViewGiving && <GivingCard />}
+            </div>
+          )}
+
+          {(activityItems.length > 0 || canViewEvents) && (
+            <div
+              className={`${styles.listGrid} ${canViewEvents ? "" : styles.listGridSingle}`}
+            >
+              {activityItems.length > 0 && (
+                <ActivityCard
+                  items={activityItems}
+                  onViewAll={() => go("reports")}
+                />
+              )}
+              {canViewEvents && (
+                <EventsCard onOpenEvents={() => go("events")} />
+              )}
+            </div>
+          )}
+        </>
+      )}
     </>
+  )
+}
+
+function FollowUpCard() {
+  return (
+    <section className={styles.card}>
+      <header className={styles.cardHeader}>
+        <span className={`${styles.cardIcon} ${styles.toneBlue}`}>
+          <CheckIcon />
+        </span>
+        <div>
+          <h2>Your follow-up work</h2>
+          <p>Only follow-up tasks assigned to you are shown here.</p>
+        </div>
+      </header>
+    </section>
+  )
+}
+
+function FollowUpSection() {
+  return (
+    <section className={styles.teamPage}>
+      <div className={styles.pageHeading}>
+        <div>
+          <p className={styles.eyebrow}>Ministry workspace</p>
+          <h1>Follow-up</h1>
+          <p className={styles.subtitle}>Work on the follow-up assigned to you.</p>
+        </div>
+      </div>
+      <FollowUpCard />
+    </section>
   )
 }
 
 function ComingSoon({
   section,
   onBack,
+  role,
 }: {
   section: Section
   onBack: () => void
+  role: ChurchRole
 }) {
   return (
     <section className={styles.comingSoon}>
@@ -827,8 +945,9 @@ function ComingSoon({
       </span>
       <h1>{sectionLabels[section]}</h1>
       <p>
-        This part of ChurchQuest is still being built. The overview shows a
-        preview of what’s coming.
+        {section === "people" && role === "finance"
+          ? "People access is read-only for your role. Member management isn’t available."
+          : "This part of ChurchQuest is still being built. The overview shows a preview of what’s coming."}
       </p>
       <button type="button" className={styles.primaryButton} onClick={onBack}>
         Back to overview
@@ -915,7 +1034,7 @@ export function DashboardLoading() {
           </div>
           <p className={styles.navLabel}>Ministry workspace</p>
           <div className={styles.nav}>
-            {[0, 1, 2, 3, 4, 5].map((i) => block(styles.skeletonNav, i))}
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => block(styles.skeletonNav, i))}
           </div>
         </aside>
 
@@ -987,16 +1106,28 @@ function initialsFor(name: string) {
  */
 export default function DashboardPage({
   account,
+  role,
+  userId,
   onSignOut,
   signOutError,
 }: {
   account?: DashboardAccount
+  role: ChurchRole
+  userId: string
   onSignOut?: () => void
   signOutError?: string | null
-} = {}) {
+}) {
   const displayName = account?.username ?? "Ryan Brooks"
   const greetingName = account?.username ?? "Ryan"
-  const role = account ? "Super Admin" : "Administrator"
+  const roleLabel = {
+    super_admin: "Super Admin",
+    admin: "Admin",
+    finance: "Finance",
+    follow_up: "Follow-up",
+  }[role]
+  const visibleNavItems = navItems.filter(({ id }) =>
+    canViewSection(role, id),
+  )
   const [section, setSection] = useState<Section>("overview")
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -1098,7 +1229,7 @@ export default function DashboardPage({
 
         <p className={styles.navLabel}>Ministry workspace</p>
         <nav className={styles.nav} aria-label="Dashboard">
-          {navItems.map(({ id, label, icon: NavIcon, count }) => (
+          {visibleNavItems.map(({ id, label, icon: NavIcon, count }) => (
             <button
               key={id}
               type="button"
@@ -1128,15 +1259,17 @@ export default function DashboardPage({
         </div>
 
         <div className={styles.sidebarFooter}>
-          <button
-            type="button"
-            className={`${styles.navItem} ${section === "settings" ? styles.navItemActive : ""}`}
-            aria-current={section === "settings" ? "page" : undefined}
-            onClick={() => go("settings")}
-          >
-            <SettingsIcon />
-            <span>Settings</span>
-          </button>
+          {canViewSection(role, "team") && (
+            <button
+              type="button"
+              className={`${styles.navItem} ${section === "team" ? styles.navItemActive : ""}`}
+              aria-current={section === "team" ? "page" : undefined}
+              onClick={() => go("team")}
+            >
+              <UsersIcon />
+              <span>Team</span>
+            </button>
+          )}
           {onSignOut ? (
             <button type="button" className={styles.navItem} onClick={onSignOut}>
               <SignOutIcon />
@@ -1221,7 +1354,7 @@ export default function DashboardPage({
               <div>
                 <b>{displayName}</b>
                 <small>
-                  {account ? `${role} · ${account.churchName}` : role}
+                  {account ? `${roleLabel} · ${account.churchName}` : roleLabel}
                 </small>
               </div>
             </div>
@@ -1240,9 +1373,18 @@ export default function DashboardPage({
               go={go}
               name={greetingName}
               churchName={account?.churchName}
+              role={role}
             />
+          ) : section === "team" ? (
+            <TeamPage role={role} userId={userId} />
+          ) : section === "followup" ? (
+            <FollowUpSection />
           ) : (
-            <ComingSoon section={section} onBack={() => go("overview")} />
+            <ComingSoon
+              section={section}
+              onBack={() => go("overview")}
+              role={role}
+            />
           )}
         </main>
       </div>
