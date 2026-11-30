@@ -4,9 +4,17 @@ import { useEffect, useState } from "react"
 
 import ChurchSetupForm from "@/components/ChurchSetupForm"
 
-import DashboardPage from "@/components/DashboardPage"
+import DashboardPage, { DashboardLoading } from "@/components/DashboardPage"
 
-import type { ChurchProfile } from "@/lib/church-profile"
+import {
+  createChurch,
+  uploadChurchLogo,
+  type ChurchProfile,
+} from "@/lib/church-profile"
+
+import { getErrorMessage } from "@/lib/error-message"
+
+import { clearPendingLogo, getPendingLogo } from "@/lib/pending-logo"
 
 import { createClient } from "@/lib/supabase/client"
 
@@ -21,12 +29,51 @@ type DashboardState =
 type SetupDashboardState = {
   kind: "setup"
   profile: ChurchProfile
+  message?: string | null
 }
 
 type ReadyDashboardState = {
   kind: "ready"
   profile: ChurchProfile
-  logoUrl: string
+  logoUrl?: string
+}
+
+type BrowserClient = ReturnType<typeof createClient>
+
+function hasChurchDetails(profile: ChurchProfile) {
+  return Boolean(
+    profile.churchName.trim() &&
+      profile.churchAddress.trim() &&
+      profile.superAdminUsername.trim(),
+  )
+}
+
+/**
+ * Uploads the logo kept in this browser at email sign-up, if there is one.
+ * Returns the stored path, or null when there's no logo or the upload fails
+ * (the logo is optional for email sign-ups, so this never throws).
+ */
+async function attachPendingLogo(
+  supabase: BrowserClient,
+  churchId: string,
+  email: string,
+) {
+  if (!email) return null
+
+  const logo = await getPendingLogo(email)
+
+  if (!logo) return null
+
+  try {
+    const logoPath = await uploadChurchLogo(supabase, churchId, logo)
+
+    await clearPendingLogo(email)
+
+    return logoPath
+  } catch {
+    // Keep the logo so the next visit can try again.
+    return null
+  }
 }
 
 type ErrorDashboardState = {
@@ -89,18 +136,50 @@ export default function ChurchDashboard() {
           return
         }
 
-        const { data: membership, error: membershipError } = await supabase
+        const email = user.email ?? ""
 
-          .from("church_members")
+        // Email sign-ups enter every church detail (and the logo) on the
+        // registration form, so after verifying they go straight to the
+        // dashboard. Google, Apple and Microsoft sign-ups use the setup form.
+        const isEmailSignup = user.app_metadata?.provider === "email"
 
-          .select("church_id, username")
+        const pendingProfile = profileFromMetadata(user.user_metadata, email)
 
-          .eq("user_id", user.id)
+        async function fetchMembership() {
+          const { data, error } = await supabase
 
-          .maybeSingle()
+            .from("church_members")
 
-        if (membershipError) {
-          throw membershipError
+            .select("church_id, username")
+
+            .eq("user_id", user!.id)
+
+            .maybeSingle()
+
+          if (error) {
+            throw error
+          }
+
+          return data
+        }
+
+        let membership = await fetchMembership()
+
+        let setupMessage: string | null = null
+
+        if (!membership && isEmailSignup && hasChurchDetails(pendingProfile)) {
+          try {
+            const churchId = await createChurch(supabase, pendingProfile)
+
+            await attachPendingLogo(supabase, churchId, email)
+
+            membership = await fetchMembership()
+          } catch (error) {
+            setupMessage = getErrorMessage(
+              error,
+              "We couldn’t finish setting up your church automatically. Check the details below and try again.",
+            )
+          }
         }
 
         if (!membership) {
@@ -108,11 +187,9 @@ export default function ChurchDashboard() {
             setState({
               kind: "setup",
 
-              profile: profileFromMetadata(
-                user.user_metadata,
+              profile: pendingProfile,
 
-                user.email ?? "",
-              ),
+              message: setupMessage,
             })
           }
 
@@ -133,6 +210,18 @@ export default function ChurchDashboard() {
           throw churchError
         }
 
+        // A logo kept in this browser but not uploaded yet (for example when
+        // the email was verified on another device first).
+        if (isEmailSignup && !church.logo_path) {
+          const logoPath = await attachPendingLogo(supabase, church.id, email)
+
+          if (logoPath) {
+            church.logo_path = logoPath
+
+            church.onboarding_complete = true
+          }
+        }
+
         const profile = {
           churchName: church.name,
 
@@ -143,7 +232,11 @@ export default function ChurchDashboard() {
           superAdminUsername: membership.username,
         }
 
-        if (!church.onboarding_complete || !church.logo_path) {
+        const hasLogo = Boolean(church.onboarding_complete && church.logo_path)
+
+        // The logo is required for Google/Apple/Microsoft sign-ups (it's
+        // collected on the setup form) and optional for email sign-ups.
+        if (!hasLogo && !isEmailSignup) {
           if (active) {
             setState({ kind: "setup", profile })
           }
@@ -151,24 +244,20 @@ export default function ChurchDashboard() {
           return
         }
 
-        const { data: logo } = supabase.storage
-
-          .from("church-logos")
-
-          .getPublicUrl(church.logo_path)
+        const logoUrl = church.logo_path
+          ? supabase.storage.from("church-logos").getPublicUrl(church.logo_path)
+              .data.publicUrl
+          : undefined
 
         if (active) {
-          setState({ kind: "ready", profile, logoUrl: logo.publicUrl })
+          setState({ kind: "ready", profile, logoUrl })
         }
       } catch (error) {
         if (active) {
           setState({
             kind: "error",
 
-            message:
-              error instanceof Error
-                ? error.message
-                : "We couldn’t load your dashboard.",
+            message: getErrorMessage(error, "We couldn’t load your dashboard."),
           })
         }
       }
@@ -193,14 +282,12 @@ export default function ChurchDashboard() {
 
       window.location.assign("/auth")
     } catch (error) {
-      setSignOutError(
-        error instanceof Error ? error.message : "Unable to sign out.",
-      )
+      setSignOutError(getErrorMessage(error, "Unable to sign out."))
     }
   }
 
   if (state.kind === "loading") {
-    return <main className={styles.dashboardPage}>Loading your dashboard…</main>
+    return <DashboardLoading />
   }
 
   if (state.kind === "ready") {
@@ -239,7 +326,10 @@ export default function ChurchDashboard() {
       )}
 
       {state.kind === "setup" && (
-        <ChurchSetupForm initialProfile={state.profile} />
+        <ChurchSetupForm
+          initialProfile={state.profile}
+          initialStatus={state.message}
+        />
       )}
 
       {state.kind === "error" && (

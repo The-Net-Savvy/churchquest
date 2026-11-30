@@ -6,6 +6,10 @@ import { useEffect, useState, type FormEvent, type SVGProps } from "react"
 
 import { saveChurchProfile, type ChurchProfile } from "@/lib/church-profile"
 
+import { getErrorMessage } from "@/lib/error-message"
+
+import { savePendingLogo } from "@/lib/pending-logo"
+
 import { createClient } from "@/lib/supabase/client"
 
 import styles from "./AuthPage.module.css"
@@ -147,10 +151,18 @@ export default function AuthPage() {
   const isSignIn = mode === "signIn"
 
   useEffect(() => {
-    const error = new URLSearchParams(window.location.search).get("error")
+    const params = new URLSearchParams(window.location.search)
+
+    const error = params.get("error")
 
     if (error === "callback_failed" || error === "missing_code") {
-      setStatus("We couldn’t complete sign-in. Please try again.")
+      const reason = params.get("error_description")
+
+      setStatus(
+        reason
+          ? `We couldn’t complete sign-in: ${reason}`
+          : "We couldn’t complete sign-in. Please try again.",
+      )
     }
   }, [])
 
@@ -272,8 +284,13 @@ export default function AuthPage() {
       accountCreated = true
 
       if (!data.session) {
+        // No session until the email is verified, so the logo can't be
+        // uploaded yet. Keep it in this browser; the dashboard uploads it
+        // and creates the church as soon as the user verifies.
+        await savePendingLogo(profile.churchEmail, logo)
+
         setStatus(
-          "Your account was created. Check your church email to verify it, then finish setup on the dashboard and upload the logo.",
+          `Your account was created. We’ve sent a verification link to ${profile.churchEmail}. Click it and we’ll set up ${profile.churchName} and take you straight to your dashboard.`,
         )
 
         setIsSubmitting(false)
@@ -285,10 +302,10 @@ export default function AuthPage() {
 
       window.location.assign("/dashboard")
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Authentication failed. Please try again."
+      const message = getErrorMessage(
+        error,
+        "Authentication failed. Please try again.",
+      )
 
       setStatus(
         accountCreated
@@ -324,11 +341,7 @@ export default function AuthPage() {
         throw error
       }
     } catch (error) {
-      setStatus(
-        error instanceof Error
-          ? error.message
-          : "Social sign-in failed. Please try again.",
-      )
+      setStatus(getErrorMessage(error, "Social sign-in failed. Please try again."))
 
       setIsSubmitting(false)
     }

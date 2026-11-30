@@ -18,12 +18,11 @@ const logoExtensions: Record<string, string> = {
   "image/webp": "webp",
 }
 
-export async function saveChurchProfile(
+/** Creates (or updates) the signed-in user's church. Returns the church ID. */
+export async function createChurch(
   supabase: SupabaseClient,
 
   profile: ChurchProfile,
-
-  logo: File,
 ) {
   const { data: churchId, error: createError } = await supabase.rpc(
     "create_church_for_current_user",
@@ -47,6 +46,17 @@ export async function saveChurchProfile(
     throw new Error("Supabase did not return a church ID.")
   }
 
+  return churchId
+}
+
+/** Uploads the church logo and marks onboarding complete. Returns its path. */
+export async function uploadChurchLogo(
+  supabase: SupabaseClient,
+
+  churchId: string,
+
+  logo: File,
+) {
   const extension = logoExtensions[logo.type]
 
   if (!extension) {
@@ -79,6 +89,20 @@ export async function saveChurchProfile(
   if (completeError) {
     throw completeError
   }
+
+  return logoPath
+}
+
+export async function saveChurchProfile(
+  supabase: SupabaseClient,
+
+  profile: ChurchProfile,
+
+  logo: File,
+) {
+  const churchId = await createChurch(supabase, profile)
+
+  await uploadChurchLogo(supabase, churchId, logo)
 
   return churchId
 }

@@ -880,6 +880,94 @@ function toggleTheme() {
   }
 }
 
+/**
+ * Placeholder version of the dashboard shown while the account loads. Uses the
+ * same layout and saved theme (applied before paint) so the page doesn't jump
+ * or flash when the real dashboard replaces it.
+ */
+export function DashboardLoading() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.setAttribute(THEME_ATTR, readStoredTheme())
+    if (readStoredSidebarCollapsed()) root.setAttribute(SIDEBAR_ATTR, "collapsed")
+    return () => {
+      root.removeAttribute(THEME_ATTR)
+      root.removeAttribute(SIDEBAR_ATTR)
+    }
+  }, [])
+
+  const block = (className: string, key?: number) => (
+    <span key={key} className={`${styles.skeleton} ${className}`} />
+  )
+
+  return (
+    <>
+      <InlineScript html={themeScript} />
+      <div className={styles.shell} aria-busy="true">
+        <aside className={styles.sidebar} aria-hidden="true">
+          <div className={styles.sidebarTop}>
+            <span className={styles.logo}>
+              <span className={styles.logoMark}>
+                <span />
+              </span>
+              ChurchQuest
+            </span>
+          </div>
+          <p className={styles.navLabel}>Ministry workspace</p>
+          <div className={styles.nav}>
+            {[0, 1, 2, 3, 4, 5].map((i) => block(styles.skeletonNav, i))}
+          </div>
+        </aside>
+
+        <div className={styles.main}>
+          <div className={styles.topbar} aria-hidden="true">
+            <div className={styles.topbarInner}>
+              {block(styles.skeletonIcon)}
+              {block(styles.skeletonSearch)}
+              <div className={styles.topbarActions}>
+                {block(styles.skeletonIcon)}
+                {block(styles.skeletonIcon)}
+                {block(styles.skeletonAvatar)}
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.content}>
+            <p className={styles.loadingLabel} role="status">
+              <span className={styles.loadingDot} aria-hidden="true" />
+              Loading your dashboard…
+            </p>
+            <div aria-hidden="true" className={styles.skeletonHeading}>
+              {block(styles.skeletonTitle)}
+              {block(styles.skeletonLine)}
+            </div>
+            <div className={styles.statGrid} aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.skeletonCard}>
+                  {block(styles.skeletonTile)}
+                  <div className={styles.skeletonStack}>
+                    {block(styles.skeletonLineShort)}
+                    {block(styles.skeletonValue)}
+                    {block(styles.skeletonLineShort)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={styles.chartGrid} aria-hidden="true">
+              <div className={`${styles.skeletonCard} ${styles.skeletonPanel}`}>
+                {block(styles.skeletonChart)}
+              </div>
+              <div className={`${styles.skeletonCard} ${styles.skeletonPanel}`}>
+                {block(styles.skeletonDonut)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
 export type DashboardAccount = {
   churchName: string
   username: string

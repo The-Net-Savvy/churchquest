@@ -44,6 +44,8 @@
   --white-button-border: #ffffff;
   --donut-missions: #7cc6ff;
   --card-glow: #18223a;
+  --skeleton: #18223a;
+  --shimmer: rgba(255, 255, 255, 0.06);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 
   display: grid;
@@ -89,6 +91,8 @@
   --white-button-border: #e6ecf3;
   --donut-missions: #b9defc;
   --card-glow: #f1f6fc;
+  --skeleton: #e8eef6;
+  --shimmer: rgba(255, 255, 255, 0.75);
   --shadow: 0 1px 2px rgba(10, 36, 69, 0.04);
 
   color-scheme: light;
@@ -1206,6 +1210,145 @@
   line-height: 1.6;
 }
 
+/* Loading placeholder ---------------------------------------------- */
+
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--skeleton);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--shimmer),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeletonNav {
+  height: 50px;
+  border-radius: 14px;
+}
+.skeletonNav:first-child {
+  background: rgba(201, 255, 89, 0.28);
+}
+.skeletonIcon {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+}
+.skeletonSearch {
+  flex: 1;
+  max-width: 560px;
+  height: 52px;
+  border-radius: 14px;
+}
+.skeletonAvatar {
+  width: 150px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.loadingLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.loadingDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 5px rgba(201, 255, 89, 0.16);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+
+.skeletonHeading {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.skeletonTitle {
+  width: min(440px, 85%);
+  height: 46px;
+  border-radius: 12px;
+}
+.skeletonLine {
+  width: min(340px, 65%);
+  height: 16px;
+}
+
+.skeletonCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-height: 156px;
+  padding: 26px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.skeletonTile {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+.skeletonStack {
+  display: grid;
+  flex: 1;
+  gap: 12px;
+}
+.skeletonLineShort {
+  width: 60%;
+  height: 12px;
+}
+.skeletonValue {
+  width: 45%;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.skeletonPanel {
+  min-height: 380px;
+  padding: 28px;
+}
+.skeletonChart {
+  width: 100%;
+  height: 320px;
+  border-radius: 14px;
+}
+.skeletonDonut {
+  width: 200px;
+  height: 200px;
+  margin: 40px auto 0;
+  border-radius: 50%;
+}
+
 /* ------------------------------------------------------------------ */
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
@@ -1281,8 +1424,14 @@
   .profile div {
     display: none;
   }
+  .skeletonAvatar,
+  .skeletonIcon {
+    width: 46px;
+    height: 46px;
+  }
   .search,
-  .iconButton {
+  .iconButton,
+  .skeletonSearch {
     height: 46px;
   }
   .iconButton {
@@ -1352,5 +1501,9 @@
   .tooltip,
   .donut circle {
     transition: none;
+  }
+  .skeleton::after,
+  .loadingDot {
+    animation: none;
   }
 }

@@ -4,18 +4,23 @@ import { useState, type FormEvent } from "react"
 
 import { saveChurchProfile, type ChurchProfile } from "@/lib/church-profile"
 
+import { getErrorMessage } from "@/lib/error-message"
+
 import { createClient } from "@/lib/supabase/client"
 
 import styles from "./AuthPage.module.css"
 
 type ChurchSetupFormProps = {
   initialProfile: ChurchProfile
+  /** Shown on first render, e.g. why automatic setup after sign-up failed. */
+  initialStatus?: string | null
 }
 
 export default function ChurchSetupForm({
   initialProfile,
+  initialStatus = null,
 }: ChurchSetupFormProps) {
-  const [status, setStatus] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(initialStatus)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -72,9 +77,7 @@ export default function ChurchSetupForm({
       window.location.assign("/dashboard")
     } catch (error) {
       setStatus(
-        error instanceof Error
-          ? error.message
-          : "Church setup failed. Please try again.",
+        getErrorMessage(error, "Church setup failed. Please try again."),
       )
 
       setIsSubmitting(false)
