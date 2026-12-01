@@ -6,6 +6,54 @@ import { NextResponse } from "next/server"
 
 import { getSupabaseConfig } from "@/lib/supabase/config"
 
+function getSafeNextPath(nextPath: string | null, origin: string) {
+  if (!nextPath?.startsWith("/") || nextPath.startsWith("//")) {
+    return "/dashboard"
+  }
+
+  const parsedPath = new URL(nextPath, origin)
+
+  return parsedPath.origin === origin
+    ? `${parsedPath.pathname}${parsedPath.search}${parsedPath.hash}`
+    : "/dashboard"
+}
+
+function getInviteToken(nextPath: string | null, origin: string) {
+  if (!nextPath?.startsWith("/") || nextPath.startsWith("//")) {
+    return null
+  }
+
+  const nextUrl = new URL(nextPath, origin)
+
+  return nextUrl.origin === origin && nextUrl.pathname === "/dashboard"
+    ? nextUrl.searchParams.get("invite")
+    : null
+}
+
+function authFailure(
+  requestUrl: URL,
+
+  error: string,
+
+  inviteToken: string | null,
+
+  reason?: string | null,
+) {
+  const failure = new URL("/auth", requestUrl)
+
+  failure.searchParams.set("error", error)
+
+  if (inviteToken) {
+    failure.searchParams.set("invite", inviteToken)
+  }
+
+  if (reason) {
+    failure.searchParams.set("error_description", reason.slice(0, 300))
+  }
+
+  return NextResponse.redirect(failure)
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
 
@@ -13,23 +61,14 @@ export async function GET(request: Request) {
 
   const requestedPath = requestUrl.searchParams.get("next")
 
-  const nextPath =
-    requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
-      ? requestedPath
-      : "/dashboard"
+  const nextPath = getSafeNextPath(requestedPath, requestUrl.origin)
+
+  const inviteToken = getInviteToken(nextPath, requestUrl.origin)
 
   if (!code) {
-    const failure = new URL("/auth?error=missing_code", requestUrl)
-
-    // Supabase or the provider (e.g. the user cancelled on Google) explains
-    // why there's no code; pass that on so the sign-in page can show it.
     const reason = requestUrl.searchParams.get("error_description")
 
-    if (reason) {
-      failure.searchParams.set("error_description", reason.slice(0, 300))
-    }
-
-    return NextResponse.redirect(failure)
+    return authFailure(requestUrl, "missing_code", inviteToken, reason)
   }
 
   const { url, anonKey } = getSupabaseConfig()
@@ -53,9 +92,7 @@ export async function GET(request: Request) {
   const { error } = await supabase.auth.exchangeCodeForSession(code)
 
   if (error) {
-    return NextResponse.redirect(
-      new URL("/auth?error=callback_failed", requestUrl),
-    )
+    return authFailure(requestUrl, "callback_failed", inviteToken)
   }
 
   return NextResponse.redirect(new URL(nextPath, requestUrl))
