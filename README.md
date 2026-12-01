@@ -19,10 +19,13 @@ Run `pnpm build` to create a production build.
    publishable (or legacy anon) key.
 2. Run the SQL migrations in `supabase/migrations/` in filename order in the
    Supabase SQL Editor. They create church profiles, role-based permissions,
-   member invitations, row-level security, and the public `church-logos`
-   storage bucket. The member roles and invitations migration reloads the
-   PostgREST schema cache. If that migration was already applied before the
-   cache refresh, run `NOTIFY pgrst, 'reload schema';` in the SQL Editor.
+   member invitations, follow-up management, row-level security, and the
+   public `church-logos` storage bucket. The member roles and invitations
+   migration reloads the PostgREST schema cache. If that migration was already
+   applied before the cache refresh, run `NOTIFY pgrst, 'reload schema';` in
+   the SQL Editor. Church profile, onboarding, and logo changes are limited to
+   Super Admins and Admins; signed-in users without a membership can still
+   create their initial church.
 3. In Supabase Authentication, set the site URL and add
    `http://localhost:3000/auth/callback` (plus your deployed callback URL) to
    the allowed redirect URLs.
