@@ -4,8 +4,6 @@ import { useEffect, useState, type FormEvent } from "react"
 
 import { getErrorMessage } from "@/lib/error-message"
 
-import { hashChurchInviteToken } from "@/lib/church-invite"
-
 import {
   churchRoles,
   hasChurchPermission,
@@ -45,14 +43,6 @@ const roleLabels: Record<ChurchRole, string> = {
   finance: "Finance",
 
   follow_up: "Follow-up",
-}
-
-function createInviteToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -248,30 +238,47 @@ export default function TeamPage({
         throw new Error("Only a Super Admin can invite another Super Admin.")
       }
 
-      const token = createInviteToken()
+      const email = inviteEmail.trim()
 
-      const tokenHash = await hashChurchInviteToken(token)
+      const response = await fetch("/api/invites", {
+        method: "POST",
 
-      const { error } = await createClient().rpc("create_church_invite", {
-        p_email: inviteEmail.trim(),
+        headers: { "Content-Type": "application/json" },
 
-        p_role: inviteRole,
-
-        p_token_hash: tokenHash,
+        body: JSON.stringify({ email, role: inviteRole }),
       })
 
-      if (error) throw error
+      const result: unknown = await response.json().catch(() => null)
 
-      setInviteLink(
-        new URL(`/invite/${token}`, window.location.origin).toString(),
+      const details = isRecord(result) ? result : {}
+
+      if (!response.ok || typeof details.link !== "string") {
+        throw new Error(
+          typeof details.error === "string"
+            ? details.error
+            : "Unable to create the invite.",
+        )
+      }
+
+      setInviteLink(details.link)
+
+      setStatus(
+        details.emailed === true
+          ? {
+              kind: "success",
+
+              message: `Invite sent to ${email}. They can join from the email straight away. You can also copy the link below.`,
+            }
+          : {
+              kind: "error",
+
+              message: `The invite was created, but the email couldn’t be sent${
+                typeof details.emailError === "string"
+                  ? ` (${details.emailError})`
+                  : ""
+              }. Copy the link below and send it yourself.`,
+            },
       )
-
-      setStatus({
-        kind: "success",
-
-        message:
-          "Invite created. Copy the link and send it to the invited member.",
-      })
 
       setRefreshVersion((version) => version + 1)
     } catch (error) {
@@ -646,7 +653,7 @@ export default function TeamPage({
                       Copy link
                     </button>
                   </div>
-                  <small>Share this link with the invited member.</small>
+                  <small>The same link is in the invite email.</small>
                 </div>
               )}
 
@@ -676,7 +683,7 @@ export default function TeamPage({
                   className={styles.primaryButton}
                   disabled={isCreatingInvite}
                 >
-                  {isCreatingInvite ? "Creating…" : "Create invite"}
+                  {isCreatingInvite ? "Sending…" : "Send invite"}
                 </button>
               </div>
             </form>

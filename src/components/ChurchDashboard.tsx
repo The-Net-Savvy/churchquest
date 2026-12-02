@@ -136,7 +136,8 @@ export default function ChurchDashboard() {
           error: userError,
         } = await supabase.auth.getUser()
 
-        if (userError) {
+        // No session at all is "signed out", not an error: send them to sign in.
+        if (userError && userError.name !== "AuthSessionMissingError") {
           throw userError
         }
 

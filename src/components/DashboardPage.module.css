@@ -2041,9 +2041,11 @@
   gap: 8px;
 }
 
-.inviteLinkRow input {
+.inviteLinkRow input,
+.inviteLinkRow input[readonly] {
   flex: 1;
   min-width: 0;
+  color: var(--text);
 }
 
 .inviteLinkRow button {
@@ -2051,6 +2053,7 @@
   padding-inline: 14px;
   border-color: var(--border);
   border-radius: 10px;
+  color: var(--text);
   background: var(--surface-2);
 }
 
