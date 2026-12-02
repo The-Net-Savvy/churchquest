@@ -40,6 +40,7 @@ type ReadyDashboardState = {
   kind: "ready"
   profile: ChurchProfile
   role: ChurchRole
+  churchId: string
   userId: string
   logoUrl?: string
 }
@@ -300,6 +301,7 @@ export default function ChurchDashboard() {
             kind: "ready",
             profile,
             role: membership.role,
+            churchId: membership.church_id,
             userId: user.id,
             logoUrl,
           })
@@ -351,6 +353,7 @@ export default function ChurchDashboard() {
           logoUrl: state.logoUrl,
         }}
         role={state.role}
+        churchId={state.churchId}
         userId={state.userId}
         onSignOut={handleSignOut}
         signOutError={signOutError}
