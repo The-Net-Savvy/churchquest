@@ -40,6 +40,7 @@ type ReadyDashboardState = {
   kind: "ready"
   profile: ChurchProfile
   role: ChurchRole
+  churchId: string
   userId: string
   logoUrl?: string
 }
@@ -135,7 +136,8 @@ export default function ChurchDashboard() {
           error: userError,
         } = await supabase.auth.getUser()
 
-        if (userError) {
+        // No session at all is "signed out", not an error: send them to sign in.
+        if (userError && userError.name !== "AuthSessionMissingError") {
           throw userError
         }
 
@@ -300,6 +302,7 @@ export default function ChurchDashboard() {
             kind: "ready",
             profile,
             role: membership.role,
+            churchId: membership.church_id,
             userId: user.id,
             logoUrl,
           })
@@ -351,6 +354,7 @@ export default function ChurchDashboard() {
           logoUrl: state.logoUrl,
         }}
         role={state.role}
+        churchId={state.churchId}
         userId={state.userId}
         onSignOut={handleSignOut}
         signOutError={signOutError}

@@ -1556,7 +1556,10 @@
 
 .teamRoleSelect,
 .teamField input,
-.teamField select {
+.teamField select,
+.followupField input,
+.followupField select,
+.followupField textarea {
   min-height: 42px;
   padding: 9px 12px;
   border: 1px solid var(--border);
@@ -1613,6 +1616,346 @@
 .teamSuccess {
   color: var(--note-text);
   background: var(--note-bg);
+}
+
+.followupTabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.followupTab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.followupTab span,
+.followupNotesHeader span {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-2);
+  font-size: 11px;
+}
+
+.followupTabActive {
+  border-color: var(--blue);
+  color: var(--text);
+  background: var(--tint-blue-bg);
+}
+
+.followupLayout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.followupList,
+.followupDetail,
+.followupCreate {
+  min-width: 0;
+  padding: 22px;
+}
+
+.followupListItems {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.followupListItem {
+  display: grid;
+  width: 100%;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.followupListItem:hover,
+.followupListItemActive {
+  border-color: var(--blue);
+  background: var(--tint-blue-bg);
+}
+
+.followupListTop,
+.followupListMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.followupListTop strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.followupListMeta {
+  justify-content: flex-start;
+  color: var(--soft);
+  font-size: 11px;
+}
+
+.followupStatus {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.followupStatus_new {
+  color: var(--tint-blue-fg);
+  background: var(--tint-blue-bg);
+}
+
+.followupStatus_contacted {
+  color: var(--tint-sky-fg);
+  background: var(--tint-sky-bg);
+}
+
+.followupStatus_in_progress {
+  color: var(--tint-navy-fg);
+  background: var(--tint-navy-bg);
+}
+
+.followupStatus_completed {
+  color: var(--note-strong);
+  background: var(--note-bg);
+}
+
+.followupDetail {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.followupDetailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.followupDetailHeader h2,
+.followupNoSelection h2 {
+  margin-top: 5px;
+  font: 700 24px "Manrope", sans-serif;
+  letter-spacing: -0.04em;
+}
+
+.followupField {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.followupDetailHeader .followupField {
+  min-width: 145px;
+}
+
+.followupField input,
+.followupField select,
+.followupField textarea {
+  width: 100%;
+  color: var(--text);
+}
+
+.followupField textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.followupForm {
+  display: grid;
+  gap: 18px;
+}
+
+.followupFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.followupFormActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.followupContactActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.followupContactActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.followupFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.followupFacts > div {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.followupFacts dt {
+  color: var(--soft);
+  font-size: 11px;
+}
+
+.followupFacts dd {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.followupNotes {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--grid);
+}
+
+.followupNotesHeader {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.followupNotesHeader h3 {
+  font: 700 16px "Manrope", sans-serif;
+}
+
+.followupNoteForm {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.followupNoteForm .followupField {
+  flex: 1;
+}
+
+.followupNoteList {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.followupNote {
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.followupNote > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.followupNote time {
+  color: var(--soft);
+  text-align: right;
+}
+
+.followupNote p {
+  margin-top: 9px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.followupNoSelection {
+  padding: 16px 0;
+}
+
+.followupNoSelection p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .followupLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .followupList,
+  .followupDetail,
+  .followupCreate {
+    padding: 17px;
+  }
+
+  .followupFields,
+  .followupFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .followupDetailHeader,
+  .followupNoteForm {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 .dialogBackdrop {
@@ -1698,9 +2041,11 @@
   gap: 8px;
 }
 
-.inviteLinkRow input {
+.inviteLinkRow input,
+.inviteLinkRow input[readonly] {
   flex: 1;
   min-width: 0;
+  color: var(--text);
 }
 
 .inviteLinkRow button {
@@ -1708,6 +2053,7 @@
   padding-inline: 14px;
   border-color: var(--border);
   border-radius: 10px;
+  color: var(--text);
   background: var(--surface-2);
 }
 

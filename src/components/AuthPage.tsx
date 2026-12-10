@@ -153,8 +153,11 @@ function HeartIcon(props: IconProps) {
 
 export default function AuthPage({
   inviteToken,
+  inviteEmail,
 }: {
   inviteToken?: string | null
+  /** The address the admin invited; prefilled on the invite sign-up form. */
+  inviteEmail?: string | null
 }) {
   const [mode, setMode] = useState<AuthMode>(
     inviteToken ? "createAccount" : "signIn",
@@ -164,7 +167,7 @@ export default function AuthPage({
 
   const [status, setStatus] = useState<string | null>(null)
 
-  const [email, setEmail] = useState("")
+  const [email, setEmail] = useState(inviteEmail ?? "")
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 

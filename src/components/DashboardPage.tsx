@@ -18,6 +18,7 @@ import {
 } from "@/lib/permissions"
 
 import styles from "./DashboardPage.module.css"
+import FollowUpPage from "./FollowUpPage"
 import { InlineScript } from "./InlineScript"
 import TeamPage from "./TeamPage"
 
@@ -814,7 +815,7 @@ function Overview({
       </div>
 
       {role === "follow_up" ? (
-        <FollowUpCard />
+        <FollowUpCard go={go} />
       ) : (
         <>
           <div className={styles.statGrid}>
@@ -898,7 +899,7 @@ function Overview({
   )
 }
 
-function FollowUpCard() {
+function FollowUpCard({ go }: { go: (section: Section) => void }) {
   return (
     <section className={styles.card}>
       <header className={styles.cardHeader}>
@@ -909,22 +910,14 @@ function FollowUpCard() {
           <h2>Your follow-up work</h2>
           <p>Only follow-up tasks assigned to you are shown here.</p>
         </div>
+        <button
+          className={styles.whiteButton}
+          onClick={() => go("followup")}
+          type="button"
+        >
+          Open work
+        </button>
       </header>
-    </section>
-  )
-}
-
-function FollowUpSection() {
-  return (
-    <section className={styles.teamPage}>
-      <div className={styles.pageHeading}>
-        <div>
-          <p className={styles.eyebrow}>Ministry workspace</p>
-          <h1>Follow-up</h1>
-          <p className={styles.subtitle}>Work on the follow-up assigned to you.</p>
-        </div>
-      </div>
-      <FollowUpCard />
     </section>
   )
 }
@@ -1107,12 +1100,14 @@ function initialsFor(name: string) {
 export default function DashboardPage({
   account,
   role,
+  churchId,
   userId,
   onSignOut,
   signOutError,
 }: {
   account?: DashboardAccount
   role: ChurchRole
+  churchId: string
   userId: string
   onSignOut?: () => void
   signOutError?: string | null
@@ -1378,7 +1373,7 @@ export default function DashboardPage({
           ) : section === "team" ? (
             <TeamPage role={role} userId={userId} />
           ) : section === "followup" ? (
-            <FollowUpSection />
+            <FollowUpPage role={role} userId={userId} churchId={churchId} />
           ) : (
             <ComingSoon
               section={section}

@@ -18,5 +18,8 @@ export default async function AuthRoute({
       ? params.invite
       : null
 
-  return <AuthPage inviteToken={inviteToken} />
+  const inviteEmail =
+    inviteToken && typeof params.email === "string" ? params.email : null
+
+  return <AuthPage inviteToken={inviteToken} inviteEmail={inviteEmail} />
 }
